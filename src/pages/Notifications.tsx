@@ -1,4 +1,4 @@
-import { AlertTriangle, Bell, CheckCheck, CloudSun, Info, OctagonAlert, RefreshCw } from "lucide-react";
+import { AlertTriangle, Bell, CheckCheck, ChevronDown, CloudSun, Info, OctagonAlert, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -22,6 +22,7 @@ export default function Notifications() {
   const prefs = useRows("prefs");
   const [kind, setKind] = useState("");
   const [sev, setSev] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
   const read = new Set(prefs.filter((p) => p.type === "read").map((p) => p.alertId));
   const pref = (k: string, ch: string) => { const p = prefs.find((x) => x.type === "channel" && x.kind === k); return p ? !!p[ch] : ch === "inApp"; };
   const setPref = (k: string, ch: string, v: boolean) => {
@@ -48,13 +49,20 @@ export default function Notifications() {
       </div>
       {list.length === 0 ? <Empty><Bell className="mx-auto mb-2 h-6 w-6" />You’re all caught up.</Empty> : (
         <ul className="space-y-2">
-          {list.map((a) => { const I = ICON[a.severity]; const isRead = read.has(a.id); return (
-            <li key={a.id}>
-              <Link to={a.to} onClick={() => !isRead && upsert("prefs", { type: "read", alertId: a.id })} className={cn("flex items-start gap-3 rounded-xl border p-3 transition-opacity hover:opacity-90", SEV_STYLE[a.severity], isRead && "opacity-60")}>
+          {list.map((a) => { const I = ICON[a.severity]; const isRead = read.has(a.id); const isOpen = openId === a.id; const target = a.to !== "/notifications"; return (
+            <li key={a.id} className={cn("rounded-xl border", SEV_STYLE[a.severity], isRead && !isOpen && "opacity-60")}>
+              <button type="button" aria-expanded={isOpen} onClick={() => { setOpenId(isOpen ? null : a.id); if (!isRead) upsert("prefs", { type: "read", alertId: a.id }); }} className="flex w-full items-start gap-3 p-3 text-left">
                 <I className={cn("mt-0.5 h-5 w-5 shrink-0", SEV_TEXT[a.severity])} />
-                <div className="min-w-0 flex-1"><div className="font-medium leading-snug">{a.title}</div><div className="text-sm text-muted-foreground">{a.detail}</div><span className="mt-1.5 inline-block rounded-full bg-background/70 px-2 py-0.5 text-[11px] font-medium sm:hidden">{a.kind}</span></div>
-                <span className="hidden shrink-0 rounded-full bg-background/70 px-2 py-0.5 text-xs sm:inline">{a.kind}</span>
-              </Link>
+                <div className="min-w-0 flex-1"><div className="font-medium leading-snug">{a.title}</div>{!isOpen && <div className="line-clamp-2 text-sm text-muted-foreground">{a.detail}</div>}<span className="mt-1.5 inline-block rounded-full bg-background/70 px-2 py-0.5 text-[11px] font-medium">{a.kind}</span></div>
+                <ChevronDown className={cn("mt-0.5 h-4 w-4 shrink-0 transition-transform", isOpen && "rotate-180")} />
+              </button>
+              {isOpen && (
+                <div className="space-y-2 border-t px-3 pb-3 pt-2 text-sm">
+                  <p className="whitespace-pre-wrap break-words">{a.detail}</p>
+                  <p className="text-xs text-muted-foreground">{a.severity === "danger" ? "Urgent" : a.severity === "warning" ? "Due soon" : "Upcoming"}{a.date ? ` · ${new Date(a.date).toLocaleDateString()}` : ""} · {a.area}</p>
+                  {target && <Button asChild size="sm"><Link to={a.to}>Open related records</Link></Button>}
+                </div>
+              )}
             </li>); })}
         </ul>
       )}

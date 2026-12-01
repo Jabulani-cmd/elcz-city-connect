@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useAlerts } from "./alertUi";
 import { canRead } from "@/lib/permissions";
-import { clearDemoData, createFarm, rowsOf, setActiveFarm, usePendingCount, useUser, useFarms, useFarm } from "@/lib/store";
+import { clearDemoData, createFarm, rowsOf, setActiveFarm, usePendingCount, useRows, useUser, useFarms, useFarm } from "@/lib/store";
 import { useOnline, useSyncStatus } from "@/lib/sync";
 import { cloudEnabled } from "@/lib/supabaseClient";
 import { signOut } from "@/lib/auth";
@@ -41,7 +41,10 @@ export const NAV: { to: string; label: string; section: Section; icon: LucideIco
 ];
 
 export function useAlertCount() {
-  return useAlerts().filter((a) => a.severity !== "info").length;
+  const prefs = useRows("prefs");
+  const read = new Set(prefs.filter((p) => p.type === "read").map((p) => p.alertId));
+  const off = (k: string) => { const p = prefs.find((x) => x.type === "channel" && x.kind === k); return p ? !p.inApp : false; };
+  return useAlerts().filter((a) => a.severity !== "info" && !read.has(a.id) && !off(a.kind)).length;
 }
 
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
